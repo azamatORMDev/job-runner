@@ -1,0 +1,6 @@
+server
+client
+worker
+*.o
+jobs.log
+out/
