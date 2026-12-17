@@ -1,9 +1,7 @@
 
 # Team 5 - Job Runner Protocol
 
-Status: proposed contract; final freeze requires agreement by the server,
-worker, and client owners. In particular, the disconnect and malformed-message
-decisions listed below remain open.
+Status: final agreed contract.
 
 ## 1. Transport
 
@@ -11,6 +9,7 @@ decisions listed below remain open.
 - The server listens on the specified port.
 - Clients and workers connect to the server.
 - Regular messages end with a newline (\n).
+- A line is at most 4095 bytes, excluding the terminating newline.
 - Messages must be read and written in loops.
 - An incomplete message at EOF must be discarded.
 - Output data uses length-prefixed framing.
@@ -30,7 +29,7 @@ CANCEL T5-1
 FETCH T5-1
 
 Rules:
-- Timeout must be at least 1 second.
+- Timeout is an integer from 1 to INT_MAX seconds, inclusive.
 - Priority must be between 0 and 9.
 - Default priority is 0.
 - The command is the remaining part of the line.
@@ -72,6 +71,10 @@ Worker registration:
 
 WORKER <capacity>
 
+This must be the first message on a worker connection. Registration occurs
+exactly once per connection; the server replies `OK`. Capacity K is a positive
+integer, with a default of 1 when the worker is started without a capacity.
+
 Example:
 
 WORKER 2
@@ -85,6 +88,8 @@ RESULT <job_id> CANCELLED <length>
 
 The RESULT header ends with a newline.
 Exactly <length> raw output bytes follow the header.
+The length must be between 0 and 65536 bytes, inclusive. The server marks a
+job finished only after it receives the complete header and payload.
 
 Example:
 
@@ -171,11 +176,22 @@ After a server restart:
 - The server releases the worker slot after receiving
   the final result.
 
-## 10. Decisions required before protocol freeze
+## 10. Worker Disconnect
 
-- Worker disconnect: agree how the server detects a lost worker, records or
-  requeues its running jobs, and handles cancellation and duplicate execution.
-- Malformed or incomplete messages: agree which errors are sent, when a
-  connection is closed, and how a partial RESULT payload affects the job.
-- Confirm message limits, registration handling, and the synchronization rule
-  with the server and worker owners before implementation is integrated.
+- On a worker socket error, the worker kills and reaps all of its child
+  processes and exits.
+- The server removes the disconnected worker and its slots, and records the
+  transition of its RUNNING jobs back to QUEUED in the journal.
+- A requeued job may execute again. Execution is therefore at least once;
+  commands with non-idempotent side effects may run more than once.
+
+## 11. Malformed and Incomplete Messages
+
+- For a malformed client request, the server sends `ERROR INVALID_REQUEST`
+  and closes the connection.
+- For an overlong line, a line containing NUL, or an incomplete line at EOF,
+  discard the message and close the connection.
+- For an invalid worker message or incomplete RESULT payload, the server
+  stores no partial result, closes the worker connection, and applies the
+  worker-disconnect rules. A job becomes finished only after the entire valid
+  RESULT header and payload have arrived.
