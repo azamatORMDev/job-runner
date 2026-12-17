@@ -78,6 +78,18 @@ class ClientTests(unittest.TestCase):
             with self.subTest(response=response[:30]):
                 self.exchange(['status', 'T5-1'], response, b'STATUS T5-1\n', 1)
 
+    def test_invalid_job_ids(self):
+        for verb in ('status', 'cancel', 'fetch'):
+            for job_id in ('T12-1', 'T5-0', 'T5-00', 'T5-abc', 'T5-', 'T5-1x', 'T5--1'):
+                with self.subTest(verb=verb, job_id=job_id):
+                    result = subprocess.run([CLIENT, '127.0.0.1', '1', verb, job_id], capture_output=True)
+                    self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b'', b''))
+
+    def test_invalid_submit_ids(self):
+        for reply in (b'T12-1\n', b'T5-0\n', b'T5-abc\n'):
+            with self.subTest(reply=reply):
+                self.exchange(['submit', 'x', '1'], reply, b'SUBMIT 1 0 x\n', 1)
+
     def test_server_error(self):
         self.exchange(['status', 'T5-1'], b'ERROR INTERNAL_ERROR\n', b'STATUS T5-1\n', 1, err=b'ERROR INTERNAL_ERROR\n')
 

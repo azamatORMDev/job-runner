@@ -1,6 +1,10 @@
 
 # Team 5 - Job Runner Protocol
 
+Status: proposed contract; final freeze requires agreement by the server,
+worker, and client owners. In particular, the disconnect and malformed-message
+decisions listed below remain open.
+
 ## 1. Transport
 
 - All communication uses TCP.
@@ -142,6 +146,8 @@ Job IDs use the following format:
 
 T5-1, T5-2, T5-3, ...
 
+The prefix is exactly `T5-` and the decimal number must be positive.
+
 The server writes accepted jobs to jobs.log before
 returning their IDs.
 
@@ -158,8 +164,18 @@ After a server restart:
 - The server supports at least 8 concurrent clients.
 - A worker runs at most its registered capacity.
 - Writes to a shared socket must be synchronized.
-- RESULT headers and payloads must not interleave.
+- Hold the same per-socket write lock for an entire message, including a
+  RESULT header and its complete raw payload, so messages cannot interleave.
 - Running cancellation is confirmed after the worker
   stops and reaps the job.
 - The server releases the worker slot after receiving
   the final result.
+
+## 10. Decisions required before protocol freeze
+
+- Worker disconnect: agree how the server detects a lost worker, records or
+  requeues its running jobs, and handles cancellation and duplicate execution.
+- Malformed or incomplete messages: agree which errors are sent, when a
+  connection is closed, and how a partial RESULT payload affects the job.
+- Confirm message limits, registration handling, and the synchronization rule
+  with the server and worker owners before implementation is integrated.

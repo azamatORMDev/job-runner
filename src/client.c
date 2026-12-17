@@ -21,11 +21,15 @@ static int number(const char *s, long min, long max, long *out)
 static int job_id(const char *s)
 {
     const unsigned char *p = (const unsigned char *)s;
-    if (*p++ != 'T' || !isdigit(*p)) return 0;
-    while (isdigit(*p)) p++;
-    if (*p++ != '-' || !isdigit(*p)) return 0;
-    while (isdigit(*p)) p++;
-    return *p == '\0';
+    int nonzero = 0;
+    if (strncmp(s, "T5-", 3) != 0) return 0;
+    p += 3;
+    if (!isdigit(*p)) return 0;
+    while (isdigit(*p)) {
+        if (*p != '0') nonzero = 1;
+        p++;
+    }
+    return *p == '\0' && nonzero;
 }
 
 static int status_text(const char *s)
@@ -73,7 +77,7 @@ int main(int argc, char **argv)
         goto done;
     }
     if (!id) {
-        if (job_id(response) && !strncmp(response, "T5-", 3)) {
+        if (job_id(response)) {
             printf("%s\n", response);
             rc = 0;
         }
