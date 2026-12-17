@@ -4,3 +4,9 @@ worker
 *.o
 jobs.log
 out/
+.idea/
+tests/test_protocol
+__pycache__/
+*.pyc
+/Term Project - Details 1 v1.0 (same file as before).pdf
+/Term Project - Details 2 v1.0.pdf
