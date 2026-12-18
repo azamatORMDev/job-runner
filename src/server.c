@@ -370,14 +370,15 @@ static int store_output(const char *id, const unsigned char *data, size_t length
     fd = open(temporary, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd < 0)
         return -1;
-    if (write_all_file(fd, data, length) == 0 && fsync(fd) == 0 &&
-        close(fd) == 0) {
+    if (write_all_file(fd, data, length) == 0 && fsync(fd) == 0) {
+        int close_result = close(fd);
         fd = -1;
-        if (rename(temporary, final) == 0)
+        if (close_result == 0 && rename(temporary, final) == 0)
             rc = 0;
-    }
-    if (fd >= 0)
+    } else {
         close(fd);
+        fd = -1;
+    }
     if (rc < 0)
         unlink(temporary);
     return rc;
@@ -856,7 +857,7 @@ static void *connection_thread(void *argument)
 
         unsigned char output[MAX_OUTPUT_SIZE];
         while (!stop_requested) {
-            struct parsed_result result;
+            struct parsed_result result = {0};
             length = recv_line(fd, line, sizeof line);
             if (length < 0 || !parse_result_header(line, &result))
                 break;
